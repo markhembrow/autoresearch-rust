@@ -15,7 +15,7 @@ pub fn sync_to_obsidian(
     total_tokens_m: f64,
     num_steps: i64,
     training_seconds: f64,
-    total_seconds: f64,
+    _total_seconds: f64,
     peak_vram_mb: f64,
     startup_time: f64,
     hypothesis: &str,

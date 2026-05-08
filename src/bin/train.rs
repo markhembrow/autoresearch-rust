@@ -1,3 +1,4 @@
+#![allow(non_snake_case)]
 // train.rs — Core training loop for autoresearch
 // Port of train.py main training loop
 //
@@ -10,20 +11,18 @@ use autoresearch::model::{GPT, GPTConfig};
 use autoresearch::optimizer::Optimizer;
 use autoresearch::sync::sync_to_obsidian;
 use autoresearch::util::{
-    EMA, human_bytes, human_time, progress_line, print_summary, TrainingProgress,
+    EMA, human_bytes, progress_line, print_summary, TrainingProgress,
 };
 use autoresearch::{
-    BASE_URL, EVAL_TOKENS, H100_BF16_PEAK_FLOPS, MAX_SEQ_LEN, MAX_SHARD, NUM_SPECIAL_TOKENS,
-    SPECIAL_TOKENS, TIME_BUDGET, VOCAB_SIZE, VAL_FILENAME, VAL_SHARD,
+    H100_BF16_PEAK_FLOPS, MAX_SHARD, TIME_BUDGET, VOCAB_SIZE, VAL_FILENAME, VAL_SHARD,
 };
-use chrono::Local;
 use clap::Parser;
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
 use tch::nn::VarStore;
-use tch::{Device, Kind, Tensor};
+use tch::{Device, Tensor};
 
 // ---------------------------------------------------------------------------
 // CLI arguments
@@ -155,7 +154,7 @@ fn evaluate_loss(
 }
 
 /// Estimate memory footprint of the model in bytes
-fn estimate_model_memory_bytes(model: &GPT, config: &GPTConfig) -> u64 {
+fn estimate_model_memory_bytes(model: &GPT, _config: &GPTConfig) -> u64 {
     // Parameter count * 4 bytes (float32)
     let info = model.num_scaling_params();
     let total_params: i64 = info.values().sum();
@@ -441,7 +440,7 @@ fn main() -> Result<()> {
                     let max_norm = 1.0f64;
                     if grad_norm.double_value(&[]) > max_norm {
                         let scale = max_norm / grad_norm.double_value(&[]);
-                        g.multiply_scalar_(scale);
+                        let _ = g.multiply_scalar_(scale);
                     }
                 }
             }
@@ -479,7 +478,7 @@ fn main() -> Result<()> {
         }
 
         // --- Collect metrics ---
-        let step_end = Instant::now();
+        let _step_end = Instant::now();
         let dt_s = step_start.elapsed().as_secs_f64();
         let dt_ms = dt_s * 1000.0;
 
@@ -571,7 +570,7 @@ fn main() -> Result<()> {
         final_val_loss, final_val_bpb
     );
     if final_val_bpb < best_val_bpb {
-        best_val_bpb = final_val_bpb;
+        let _best_val_bpb = final_val_bpb;
     }
 
     // ---------------------------------------------------------------------------

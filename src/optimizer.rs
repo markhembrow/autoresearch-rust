@@ -1,4 +1,5 @@
 // optimizer.rs — Muon + AdamW fused optimizer
+#![allow(non_snake_case)]
 // Port of train.py optimizer section (lines 297-427)
 //
 // Simplified approach: uses tch::Tensor operations directly
@@ -85,7 +86,7 @@ pub fn muon_step_fused(
     let mut x = g.shallow_clone();
     // norm(2.0, dims, keep) → in tch 0.23: x.norm() gives L2; use x / x.norm()
     // For per-row normalization: divide each row by its L2 norm
-    let (rows, cols) = (x.size()[0], x.size()[1]);
+    let (_rows, _cols) = (x.size()[0], x.size()[1]);
     let norm = (x.square().sum_dim_intlist(&[1i64][..], false, Kind::Float).sqrt()).unsqueeze(1);
     let norm = (&norm + scalar_tensor(1e-6, kind, device)) * scalar_tensor(1.02, kind, device);
     x = &x / &norm;
@@ -211,7 +212,7 @@ impl ParamGroup {
 
 /// Per-parameter AdamW state
 #[derive(Debug)]
-struct AdamWState {
+pub struct AdamWState {
     step: i64,
     exp_avg: Tensor,
     exp_avg_sq: Tensor,
@@ -219,7 +220,7 @@ struct AdamWState {
 
 /// Per-group Muon state
 #[derive(Debug)]
-struct MuonState {
+pub struct MuonState {
     momentum_buffer: Tensor,
     second_momentum_buffer: Tensor,
 }
@@ -403,7 +404,7 @@ impl Optimizer {
     }
 
     pub fn create_autoresearch_groups(
-        mut params: Vec<Tensor>,
+        params: Vec<Tensor>,
         lr: f64,
         adamw_beta1: f64,
         adamw_beta2: f64,

@@ -9,7 +9,7 @@ fn main() {
 
     // 1. Test model creation
     let device = Device::cuda_if_available();
-    let mut vs = VarStore::new(device.clone());
+    let vs = VarStore::new(device.clone());
     let config = GPTConfig {
         vocab_size: 50257,
         sequence_len: 64,

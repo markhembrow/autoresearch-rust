@@ -1,0 +1,12 @@
+/target/
+*.pt
+*.safetensors
+*.bin
+tokenizer.json
+tokenizer.model
+fix_remaining.py
+*.o
+*.rlib
+*.d
+incremental/
+*.rs.bk

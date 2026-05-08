@@ -1,17 +1,15 @@
 // data.rs — Data preparation, tokenizer, dataloader, evaluation
 // Pure-Rust BPE tokenizer (no pyo3 dependency)
+#![allow(dead_code)]
 //
 // Parquet 55: uses ParquetRecordBatchReaderBuilder + ParquetRecordBatchReader (streaming)
 // tch-rs 0.23: cross_entropy_loss via log_softmax + gather
 
 use crate::*;
-use tch::IndexOp;
 use anyhow::{Context, Result};
 use arrow::array::{Array, StringArray};
-use arrow::datatypes::SchemaRef;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
-use parquet::arrow::arrow_reader::ParquetRecordBatchReader;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
@@ -61,7 +59,7 @@ impl Tokenizer {
             base_vocab.insert(vec![i], i as u32);
         }
         // Add byte pairs that are common but don't appear frequently as individual bytes
-        let mut byte_to_u8 = |b: u8| vec![b];
+        // byte_to_u8 closure removed - unused
         let mut i = 256u32;
         // Add common bigrams
         for a in 0u8..=255u8 {
@@ -111,7 +109,7 @@ impl Tokenizer {
 
         // Step 2: Initialize word pairs for each document
         let mut word_tokens: HashMap<String, Vec<u32>> = HashMap::new();
-        for (word, &count) in &word_counts {
+        for (word, &_count) in &word_counts {
             let tokens = self.word_to_bytes(word);
             word_tokens.insert(word.clone(), tokens);
         }
@@ -273,15 +271,15 @@ impl Tokenizer {
             }
         }
         // For merge tokens, decode by reversing merges
-        let mut current_id = token_id;
-        let mut decoded: Vec<u32> = vec![token_id];
-        for (a_bytes, b_bytes, merge_id) in &self.merges {
-            if *merge_id == current_id {
+        let _current_id = token_id;
+        let _decoded: Vec<u32> = vec![token_id];
+        for (_a_bytes, _b_bytes, merge_id) in &self.merges {
+            if *merge_id == _current_id {
                 // This merge produced our token; decode it
                 let mut result = Vec::new();
                 // We need to find what the two constituent tokens were
                 for (a_bytes2, b_bytes2, mid) in &self.merges {
-                    if *mid == current_id {
+                    if *mid == _current_id {
                         for &b in a_bytes2 {
                             result.push(b);
                         }
@@ -303,11 +301,11 @@ impl Tokenizer {
             }
         }
         // Fallback: try to get from merge list
-        for (a_bytes, b_bytes, merge_id) in &self.merges {
-            if *merge_id == current_id {
+        for (_a_bytes, _b_bytes, merge_id) in &self.merges {
+            if *merge_id == _current_id {
                 let mut result = Vec::new();
-                result.extend(a_bytes);
-                result.extend(b_bytes);
+                result.extend(_a_bytes);
+                result.extend(_b_bytes);
                 return result;
             }
         }
@@ -526,7 +524,7 @@ fn parse_parquet_texts(filepath: &PathBuf) -> Result<Vec<String>> {
 
     let builder = ParquetRecordBatchReaderBuilder::try_new(file)?;
     let schema = builder.schema().clone();
-    let batch_size = 1024;
+    let _batch_size = 1024;
     let reader = builder.build()?;
 
     let mut all_texts = Vec::new();
@@ -608,7 +606,7 @@ pub fn download_single_shard(index: usize) -> Result<()> {
     );
 }
 
-fn download_file(url: &str, filepath: &PathBuf, filename: &str) -> Result<()> {
+fn download_file(url: &str, filepath: &PathBuf, _filename: &str) -> Result<()> {
     let response = reqwest::blocking::get(url)
         .with_context(|| format!("Failed to GET {}", url))?;
 
@@ -744,7 +742,7 @@ impl DocumentBatches {
     }
 
     /// Get next batch of texts from parquet.
-    fn next_texts(&mut self, batch_size: usize) -> Result<Vec<String>> {
+    fn next_texts(&mut self, _batch_size: usize) -> Result<Vec<String>> {
         const LOCAL_BATCH: usize = 128;
         let mut result = Vec::new();
 
@@ -786,9 +784,9 @@ pub struct Dataloader {
     batch_size: usize,
     seq_len: usize,
     row_capacity: usize,
-    gpu_buffer: Tensor,
-    cpu_buffer: Tensor,
-    row_buffer: Tensor,
+    _gpu_buffer: Tensor,
+    _cpu_buffer: Tensor,
+    _row_buffer: Tensor,
     document_batches: DocumentBatches,
     doc_buffer: Vec<Vec<u32>>,
     buffer_size: usize,
@@ -798,32 +796,32 @@ pub struct Dataloader {
 impl Dataloader {
     pub fn new(
         tokenizer: Tokenizer,
-        B: usize,
-        T: usize,
+        b: usize,
+        t: usize,
         split: &str,
         buffer_size: usize,
     ) -> Result<Self> {
         assert!(split == "train" || split == "val");
 
-        let row_capacity = T + 1;
+        let row_capacity = t + 1;
         let document_batches = DocumentBatches::new(split)?;
 
         let row_buffer = Tensor::zeros(
-            &[B as i64, row_capacity as i64],
+            &[b as i64, row_capacity as i64],
             (Kind::Int64, Device::Cpu),
         );
-        let total_elements = 2 * B * T;
+        let total_elements = 2 * b * t;
         let cpu_buffer = Tensor::zeros(&[total_elements as i64], (Kind::Int64, Device::Cpu));
         let gpu_buffer = cpu_buffer.to_device(Device::Cuda(0));
 
         Ok(Dataloader {
             tokenizer,
-            batch_size: B,
-            seq_len: T,
+            batch_size: b,
+            seq_len: t,
             row_capacity,
-            gpu_buffer,
-            cpu_buffer,
-            row_buffer,
+            _gpu_buffer: gpu_buffer,
+            _cpu_buffer: cpu_buffer,
+            _row_buffer: row_buffer,
             document_batches,
             doc_buffer: Vec::new(),
             buffer_size,
@@ -875,8 +873,8 @@ impl Dataloader {
 
     /// Get the next batch (inputs, targets, epoch).
     pub fn next_batch(&mut self) -> Result<(Tensor, Tensor, usize)> {
-        let B = self.batch_size;
-        let T = self.seq_len;
+        let b = self.batch_size;
+        let t = self.seq_len;
         let row_capacity = self.row_capacity;
 
         while self.doc_buffer.len() < self.buffer_size {
@@ -890,9 +888,9 @@ impl Dataloader {
             }
         }
 
-        let mut row_buf: Vec<i64> = vec![0; B * row_capacity];
+        let mut row_buf: Vec<i64> = vec![0; b * row_capacity];
 
-        for row_idx in 0..B {
+        for row_idx in 0..b {
             let offset = row_idx * row_capacity;
             let mut pos = 0;
 
@@ -944,9 +942,9 @@ impl Dataloader {
             }
         }
 
-        let flat_tensor = Tensor::from_slice(&row_buf).view([B as i64, row_capacity as i64]);
-        let inputs = flat_tensor.narrow(1, 0, T as i64);
-        let targets = flat_tensor.narrow(1, 1, T as i64);
+        let flat_tensor = Tensor::from_slice(&row_buf).view([b as i64, row_capacity as i64]);
+        let inputs = flat_tensor.narrow(1, 0, t as i64);
+        let targets = flat_tensor.narrow(1, 1, t as i64);
         let inputs = inputs.to_device(Device::Cuda(0));
         let targets = targets.to_device(Device::Cuda(0));
 
@@ -976,7 +974,7 @@ where
 
     for _ in 0..steps {
         let (x, y, _) = val_loader.next_batch()?;
-        let (B, T) = (x.size()[0], x.size()[1]);
+        let (_b, _t) = (x.size()[0], x.size()[1]);
 
         let logits = tch::nn::Module::forward(model, &x);
         let loss_per_token = cross_entropy_per_token(&logits, &y)?;
@@ -1001,22 +999,22 @@ where
 
 /// Per-token cross-entropy loss (no reduction).
 fn cross_entropy_per_token(logits: &Tensor, targets: &Tensor) -> Result<Tensor> {
-    let B = logits.size()[0];
-    let T = logits.size()[1];
+    let b = logits.size()[0];
+    let t = logits.size()[1];
     let vocab_size = logits.size()[2];
 
-    let logits_flat = logits.view([B * T, vocab_size]);
-    let targets_flat = targets.view([B * T]);
+    let logits_flat = logits.view([b * t, vocab_size]);
+    let targets_flat = targets.view([b * t]);
 
     let log_probs = logits_flat.log_softmax(-1, Kind::Float);
 
     // Gather log_probs[target] for each position
     // targets_flat is [B*T], we need to expand to [B*T, 1] for gather
-    let targets_1d = targets_flat.view([B * T]);
-    let indices = targets_1d.unsqueeze(-1); // [B*T, 1]
+    let targets_1d = targets_flat.view([b * t]);
+    let _indices = targets_1d.unsqueeze(-1); // [B*T, 1]
 
     // Gather: for each position, get the log_prob at the target index
-    let log_probs_2d = log_probs.view([B * T, vocab_size]);
+    let log_probs_2d = log_probs.view([b * t, vocab_size]);
     let gathered = log_probs_2d.index_select(1, &targets_1d); // [B*T, 1]
 
     Ok(-gathered.squeeze())
@@ -1124,7 +1122,7 @@ fn load_parquet_texts(filepath: &PathBuf, limit: usize) -> Result<Vec<String>> {
     // Use the streaming ParquetRecordBatchReader API
     let builder = ParquetRecordBatchReaderBuilder::try_new(file)?;
     let schema = builder.schema().clone();
-    let batch_size = 1024;
+    let _batch_size = 1024;
     let reader = builder.build()?;
 
     let mut texts = Vec::new();

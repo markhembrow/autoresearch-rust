@@ -1,6 +1,8 @@
 // model.rs — GPT model: RMSNorm, RoPE, CausalSelfAttention, MLP, Block, GPT
 // Updated for tch-rs 0.23 API
 
+#![allow(non_snake_case)]
+
 use tch::{nn, Device, Kind, Tensor};
 use tch::IndexOp;
 use tch::nn::Module;
@@ -121,7 +123,7 @@ impl CausalSelfAttention {
         cos_sin: (&Tensor, &Tensor),
         window_size: (i64, i64),
     ) -> Tensor {
-        let (B, T, C) = (x.size()[0], x.size()[1], x.size()[2]);
+        let (B, T, _C) = (x.size()[0], x.size()[1], x.size()[2]);
 
         let q = self.c_q.forward(x).view([B, T, self.n_head as i64, self.head_dim as i64]);
         let k = self.c_k.forward(x).view([B, T, self.n_kv_head as i64, self.head_dim as i64]);
@@ -281,7 +283,7 @@ pub struct GPT {
 
 impl GPT {
     pub fn new(vs: &nn::Path, config: &GPTConfig) -> Self {
-        let sequence_len = config.sequence_len as i64;
+        let _sequence_len = config.sequence_len as i64;
         let vocab_size = config.vocab_size as i64;
         let n_layer = config.n_layer as i64;
         let n_head = config.n_head as i64;
@@ -428,7 +430,7 @@ impl GPT {
         let lm_head = self.config.n_embd as i64 * self.config.vocab_size as i64;
 
         let mut transformer_matrices: i64 = 0;
-        for block in &self.blocks {
+        for _block in &self.blocks {
             let n_embd = self.config.n_embd as i64;
             let head_dim = n_embd / self.config.n_head as i64;
             transformer_matrices += n_embd * (self.config.n_head as i64) * head_dim;
@@ -453,7 +455,7 @@ impl GPT {
     }
 
     pub fn forward(&self, idx: &Tensor, targets: Option<&Tensor>) -> Tensor {
-        let (B, T) = (idx.size()[0], idx.size()[1]);
+        let (_B, T) = (idx.size()[0], idx.size()[1]);
         assert!(T as i64 <= self.cos.size()[1]);
 
         let cos = self.cos.i((.., ..T as i64, ..));
